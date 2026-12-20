@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#e0592a">
+<title>まぎれ大喜利</title>
+<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body class="player">
+<header class="bar">
+  <span class="logo">🎭 まぎれ大喜利</span>
+  <span id="me" class="me"></span>
+</header>
+<div id="offline" class="notice bad center" hidden>つながっていません。同じ Wi-Fi につながっているか確かめてください。</div>
+<main id="screen" aria-live="polite"></main>
+<nav class="tabs" aria-label="メニュー">
+  <button type="button" id="tabGame" class="active">ゲーム</button>
+  <button type="button" id="tabScore">得点</button>
+  <button type="button" id="tabRules">ルール</button>
+  <a href="/history">記録</a>
+</nav>
+<div id="sheet" class="sheet" hidden><div class="inner" id="sheetInner"></div></div>
+<script src="/static/common.js"></script>
+<script src="/static/player.js"></script>
+</body>
+</html>

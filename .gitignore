@@ -1,0 +1,7 @@
+# 遊んだ記録（家族や友だちの回答が入るので公開しない）
+data/
+
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
