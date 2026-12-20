@@ -1,5 +1,6 @@
 import json
 import subprocess
+import sys
 
 import pytest
 
@@ -46,11 +47,11 @@ def test_find_claude_override(monkeypatch, tmp_path):
     assert find_claude() is None
 
 
+@pytest.mark.skipif(sys.platform != "win32", reason="Claude デスクトップアプリの置き場所は Windows のもの")
 def test_find_claude_desktop_bundle(monkeypatch, tmp_path):
     monkeypatch.delenv("OGIRI_CLAUDE_PATH", raising=False)
     monkeypatch.setattr(ai.shutil, "which", lambda name: None)
     monkeypatch.setattr(ai.Path, "home", lambda: tmp_path / "home")
-    monkeypatch.setattr(ai.os, "name", "nt")
     monkeypatch.setenv("APPDATA", str(tmp_path / "roaming"))
     monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "local"))
     for version in ("2.1.9", "2.1.353", "2.1.40"):
