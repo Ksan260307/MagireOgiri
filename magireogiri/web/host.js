@@ -241,7 +241,8 @@ function buildVoting() {
 function buildResult() {
   const last = S.round >= S.rounds;
   return gameLayout(
-    el("div", {}, heading(`ラウンド ${S.round} の結果`), el("div", { class: "card" }, el("h2", { text: "正体はこちら" }), revealList(S.result, S))),
+    el("div", {}, heading(`ラウンド ${S.round} の結果`), el("div", { class: "card" }, el("h2", { text: "正体はこちら" }), revealList(S.result, S)),
+      reviewSection(S.review)),
     el("button", { type: "button", class: "btn primary", text: last ? "最終結果へ" : "次のラウンドへ", onclick: () => control("next") }),
   );
 }
@@ -250,7 +251,8 @@ function buildFinal() {
   return el("div", { class: "host-layout" },
     el("section", {},
       el("div", { class: "card center" }, el("p", { class: "phase-label", text: "最終結果" }), el("p", { class: "winner", text: `🏆 ${S.winners.join("・")} の勝ち！` })),
-      el("div", { class: "card" }, el("h2", { text: "最後のラウンドの正体" }), revealList(S.result, S))),
+      el("div", { class: "card" }, el("h2", { text: "最後のラウンドの正体" }), revealList(S.result, S)),
+      reviewSection(S.review, { title: "全ラウンドの回答をふりかえる" })),
     el("aside", { class: "side" },
       el("div", { class: "card" }, el("h2", { text: "最終得点" }), rankingTable(S.ranking)),
       el("div", { class: "card" }, el("div", { class: "controls" },

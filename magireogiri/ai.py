@@ -237,6 +237,8 @@ def answer_prompt(odai: str, personas: list[str], guidance: str, max_length: int
         "- 回答の本文だけを書く。名前・番号・「回答:」・かぎかっこ・説明・前置きは付けない",
         f"- {max_length} 文字以内。手本が短ければ短くする",
         "- うますぎる回答や、整いすぎた文はかえって AI っぽく見える。ときには少しゆるい回答でもよい",
+        "- 単芝（「〜w」のように w を 1 つだけ付けること）は使わない。手本の人間の回答に単芝があっても、そこだけはまねしない。"
+        "笑いを表すなら「ww」「www」か「笑」にする",
         "- AI・人工知能・ロボットであることをほのめかさない",
         "- 参加者どうしで、発想や言い回しが似すぎないようにする",
     ]
@@ -263,6 +265,14 @@ _LABEL_RE = re.compile(
     r"|[^:：]{0,12}(?:\d+代|大学生|高校生|会社員|社会人|主婦)[^:：]{0,8}[:：]\s*)"
 )
 _QUOTE_PAIRS = [("「", "」"), ("『", "』"), ('"', '"'), ("“", "”")]
+# 単芝: 前後に英字も w もない、ひとつだけの w（「ww」「www」や「wow」「show」は残す）
+_LONE_W_RE = re.compile(r"(?<![A-Za-zＡ-Ｚａ-ｚ])[wWｗＷ](?![A-Za-zＡ-Ｚａ-ｚ])")
+
+
+def drop_lone_w(text: str) -> str:
+    """AI の回答から単芝を外す。"""
+    stripped = " ".join(_LONE_W_RE.sub("", text).split())
+    return stripped or text
 
 
 def tidy_answer(text: object, max_length: int = MAX_ANSWER_LENGTH) -> str:
@@ -274,7 +284,7 @@ def tidy_answer(text: object, max_length: int = MAX_ANSWER_LENGTH) -> str:
     for left, right in _QUOTE_PAIRS:
         if text.startswith(left) and text.endswith(right) and len(text) > 2 and text.count(left) == 1:
             text = text[1:-1]
-    text = text.strip()
+    text = drop_lone_w(text.strip())
     if len(text) > max_length:
         text = text[:max_length]
     return text

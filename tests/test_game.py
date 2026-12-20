@@ -251,6 +251,34 @@ def test_views_do_not_reveal_identities_before_result(make_room):
     assert my_view["me"]["alias"]["key"] == alias_key(room, players[1].id)
 
 
+def test_review_after_result_shows_all_answers_with_identities(make_room):
+    room, players = make_room(rounds=2, odai_per_round=2)
+    start(room)
+    for _ in range(2):
+        answer_all(room, players)
+        room.advance()
+    assert "review" not in room.view(players[0])  # 投票中はまだ見せない
+    room.close_votes()
+    review = room.view(players[0])["review"]
+    assert [r["round"] for r in review] == [1]
+    assert [o["text"] for o in review[0]["odai"]] == ODAI[:2]
+    answers = review[0]["odai"][0]["answers"]
+    assert len(answers) == 4 and sum(a["is_ai"] for a in answers) == 1
+    mine = [a for a in answers if a["mine"]]
+    assert len(mine) == 1 and mine[0]["name"] == players[0].name and mine[0]["text"] == "こたえ0"
+    assert not any(a["mine"] for a in room.view(None, host=True)["review"][0]["odai"][0]["answers"])
+
+    room.advance()  # ラウンド 2 の回答中は、終わったラウンドの答えも出さない
+    assert "review" not in room.view(players[0])
+    for _ in range(2):
+        answer_all(room, players)
+        room.advance()
+    room.close_votes()
+    room.advance()
+    assert room.phase == PHASE_FINAL
+    assert [r["round"] for r in room.view(players[0])["review"]] == [2, 1]  # 最終結果では全ラウンド（新しい順）
+
+
 def test_result_view_reveals(make_room):
     room, players = make_room(rounds=1, odai_per_round=1)
     start(room)
