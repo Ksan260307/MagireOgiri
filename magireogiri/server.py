@@ -22,7 +22,7 @@ from .ai import ClaudeBackend, OfflineBackend
 from .controller import Controller
 from .game import GameError, GameRoom
 from .logstore import LogStore
-from .netutil import is_loopback, lan_ip
+from .netutil import LOCAL_BINDS, is_loopback, lan_ip, lan_problem
 
 WEB_DIR = Path(__file__).resolve().parent / "web"
 STATIC_FILES = {
@@ -46,15 +46,32 @@ _LOCAL_HOST_RE = re.compile(r"^(?:localhost|127\.\d{1,3}\.\d{1,3}\.\d{1,3}|\[::1
 
 
 class App:
-    def __init__(self, controller: Controller, join_url: str, *, bind: str):
+    def __init__(self, controller: Controller, join_url: str, *, bind: str, port: int | None = None):
         self.controller = controller
         self.join_url = join_url
         self.bind = bind
+        self.port = port  # 全部のネットワークで待ち受けるときは、開くたびに今のアドレスを調べ直す
         self.host_token = secrets.token_urlsafe(24)
-        self.qr_svg = qr.to_svg(join_url)
+        self._qr_url = ""
+        self._qr_svg = ""
+        self._qr_lock = threading.Lock()
         self._claude_status: dict | None = None
         self._claude_checked = 0.0
         self._claude_lock = threading.Lock()
+
+    def join_info(self) -> tuple[str, str, str | None]:
+        """（スマホ用の URL、その QR の SVG、つながらない理由か None）"""
+        if self.port and self.bind in ("", "0.0.0.0"):
+            ip = lan_ip()
+            url = f"http://{ip}:{self.port}/"
+        else:
+            url = self.join_url
+            ip = urlsplit(url).hostname or ""
+        with self._qr_lock:
+            if url != self._qr_url:
+                self._qr_url, self._qr_svg = url, qr.to_svg(url)
+            svg = self._qr_svg
+        return url, svg, lan_problem(ip, self.bind)
 
     def claude_status(self, refresh: bool = False) -> dict:
         with self._claude_lock:
@@ -179,20 +196,14 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/events":
             return self._events()
         if path == "/api/qr.svg":
-            return self._send(200, self.app.qr_svg.encode("utf-8"), "image/svg+xml")
+            return self._send(200, self.app.join_info()[1].encode("utf-8"), "image/svg+xml")
         if path == "/api/info":
-            return self._json(200, {"app": APP_NAME, "version": __version__, "join_url": self.app.join_url})
+            return self._json(200, {"app": APP_NAME, "version": __version__, "join_url": self.app.join_info()[0]})
         if path == "/api/host/session":
             if not self._from_this_pc():
                 return self._error(403, "親画面は、ゲームを起動した PC でだけ開けます")
-            return self._json(
-                200,
-                {
-                    "token": self.app.host_token,
-                    "join_url": self.app.join_url,
-                    "lan_ready": self.app.bind not in ("127.0.0.1", "localhost"),
-                },
-            )
+            join_url, _, problem = self.app.join_info()
+            return self._json(200, {"token": self.app.host_token, "join_url": join_url, "lan_warning": problem})
         if path == "/api/claude":
             if not self._is_host():
                 return self._error(403, "親画面からだけ確かめられます")
@@ -339,17 +350,20 @@ def serve(
     store = LogStore(Path(data_dir) / "logs") if data_dir else None
     controller, store = build_app(port=port, bind=bind, offline=offline, claude_path=claude_path, store=store)
     print(f"  記録の場所: {store.directory}")
-    # まず仮の URL で作り、実際のポートが決まってから QR を作り直す
+    # まず仮の URL で作り、実際のポートが決まってから入れ直す
     app = App(controller, "http://127.0.0.1/", bind=bind)
     httpd = make_server(app, port, bind)
     actual_port = httpd.server_address[1]
-    ip = "127.0.0.1" if bind in ("127.0.0.1", "localhost") else (lan_ip() if bind in ("", "0.0.0.0") else bind)
-    app.join_url = f"http://{ip}:{actual_port}/"
-    app.qr_svg = qr.to_svg(app.join_url)
+    fixed_ip = "127.0.0.1" if bind in LOCAL_BINDS else bind
+    app.join_url = f"http://{fixed_ip}:{actual_port}/"
+    app.port = actual_port
+    join_url, _, problem = app.join_info()
     host_url = f"http://localhost:{actual_port}/host"
     print(f"{APP_NAME} を起動しました")
     print(f"  親画面（この PC）: {host_url}")
-    print(f"  スマホの参加用   : {app.join_url}")
+    print(f"  スマホの参加用   : {join_url}")
+    if problem and bind not in LOCAL_BINDS:
+        print(f"  ※ 注意: {problem}")
     if offline:
         print("  ※ 練習モード: Claude を使わず、用意したお題と予備の回答で動きます")
     print("終わるときは、この画面を閉じるか Ctrl+C を押してください。")

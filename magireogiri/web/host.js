@@ -93,10 +93,14 @@ function render() {
 function qrBox(small = false) {
   return el("div", { class: "card center" },
     el("h2", { text: small ? "参加用 QR" : "スマホで読み取って参加" }),
-    el("div", { class: "qr" }, el("img", { src: "/api/qr.svg", alt: `参加用の QR コード（${session.join_url}）` })),
+    session.lan_warning ? null
+      : el("div", { class: "qr" }, el("img", { src: "/api/qr.svg?u=" + encodeURIComponent(session.join_url), alt: `参加用の QR コード（${session.join_url}）` })),
     el("p", { class: "join-url", text: session.join_url }),
-    session.lan_ready ? el("p", { class: "muted small", text: "同じ Wi-Fi につながったスマホのカメラで読み取ってください。" })
-      : el("p", { class: "notice warn small", text: "いまはこの PC だけで待ち受けています（--bind 127.0.0.1）。スマホから参加するには、オプションなしで起動し直してください。" }));
+    session.lan_warning
+      ? el("div", { class: "notice bad small" },
+          el("p", { text: session.lan_warning }),
+          el("button", { type: "button", text: "もう一度調べる", onclick: () => location.reload() }))
+      : el("p", { class: "muted small", text: "同じ Wi-Fi につながったスマホのカメラで読み取ってください。" }));
 }
 
 function heading(label) {
