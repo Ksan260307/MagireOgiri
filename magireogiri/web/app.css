@@ -151,6 +151,21 @@ table.score td.num, table.score th.num { text-align: right; font-variant-numeric
 .notice.info { background: var(--ok-soft); color: #1f5f34; }
 .notice.bad { background: var(--bad-soft); color: #7a1d14; }
 
+.review-round { border-top: 1px solid var(--line); padding: 10px 0 4px; }
+.review-round:first-of-type { border-top: none; padding-top: 0; }
+.review-round > summary { cursor: pointer; font-weight: 800; padding: 4px 0; }
+.review-odai { margin: 8px 0 14px; }
+.review-q { font-weight: 800; margin: 0 0 8px; }
+.review .answers li { grid-template-columns: 1fr; gap: 4px; }
+.review .answers li.is-ai { border-color: var(--ai); background: var(--ai-soft); }
+.review .answers li.mine:not(.is-ai) { border-color: var(--accent); background: var(--accent-soft); }
+.review .answers .who { display: flex; align-items: center; gap: 8px; white-space: normal; font-size: 0.9rem; }
+.review .real-name { color: var(--muted); font-weight: 700; }
+.review .real-name .badge { margin-left: 6px; }
+.host .review .answers { grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); }
+.host .review .answers .text { font-size: 1.3rem; }
+.host .review .answers .who { font-size: 1rem; }
+
 details.past { margin-top: 12px; }
 details.past summary { cursor: pointer; color: var(--muted); font-weight: 700; }
 

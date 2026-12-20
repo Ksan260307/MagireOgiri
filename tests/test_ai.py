@@ -13,7 +13,7 @@ from magireogiri.ai import AiError, ClaudeBackend, ClaudeCli, clean_env, find_cl
     [
         ("「ネコが店長」", "ネコが店長"),
         ("1. ネコが店長", "ネコが店長"),
-        ("20代大学生: ネコが店長w", "ネコが店長w"),
+        ("20代大学生: ネコが店長ww", "ネコが店長ww"),
         ("回答：全部温めてくる", "全部温めてくる"),
         ("結論：無理", "結論：無理"),  # 本文のコロンは消さない
         ("「店長」が「猫」", "「店長」が「猫」"),
@@ -24,6 +24,28 @@ from magireogiri.ai import AiError, ClaudeBackend, ClaudeCli, clean_env, find_cl
 )
 def test_tidy_answer(raw, expected):
     assert tidy_answer(raw) == expected
+
+
+@pytest.mark.parametrize(
+    "raw, expected",
+    [
+        ("店長呼んでくるねw", "店長呼んでくるね"),  # 単芝は外す
+        ("店長呼んでくるねｗ", "店長呼んでくるね"),
+        ("無理w。帰る", "無理。帰る"),
+        ("それな w 知ってた", "それな 知ってた"),
+        ("店長呼んでくるねww", "店長呼んでくるねww"),  # 2 つ以上は残す
+        ("草www", "草www"),
+        ("Wi-Fi が w", "Wi-Fi が"),
+        ("wowって言う", "wowって言う"),  # 英単語は残す
+        ("w", "w"),  # w しかないときは消して空にしない
+    ],
+)
+def test_ai_answers_never_use_lone_w(raw, expected):
+    assert tidy_answer(raw) == expected
+
+
+def test_answer_prompt_forbids_lone_w():
+    assert "単芝" in ai.answer_prompt("お題", ["大学生"], "", 60)
 
 
 def test_clean_env_removes_api_keys_and_parent_session(monkeypatch):

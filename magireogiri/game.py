@@ -722,11 +722,47 @@ class GameRoom:
                 data["voting"]["my_vote"] = str(rnd.aliases[rnd.votes[viewer.id]])
         if self.phase in (PHASE_ROUND_RESULT, PHASE_FINAL) and rnd is not None and rnd.points is not None:
             data["result"] = self._round_result(rnd)
+            data["review"] = self._review(viewer)
         if self.phase in (PHASE_ROUND_RESULT, PHASE_FINAL, PHASE_VOTING, PHASE_REVEAL, PHASE_ANSWERING):
             data["ranking"] = self.ranking()
         if self.phase == PHASE_FINAL:
             data["winners"] = [self.get(pid).name for pid in self.winners()]
         return data
+
+    def _review(self, viewer: Participant | None) -> list[dict]:
+        """結果発表のあとに見返す、終わったラウンドの全回答（だれの回答か・AI かつき）。新しいラウンドが先。
+
+        投票が締め切られたラウンドだけを出すので、まだ正体を伏せているラウンドの答えは漏れない。
+        """
+        rounds = []
+        for rnd in reversed(self.rounds):
+            if rnd.points is None:
+                continue
+            rounds.append(
+                {
+                    "round": rnd.number,
+                    "odai": [
+                        {
+                            "number": i + 1,
+                            "text": o.text,
+                            "answers": [
+                                {
+                                    **self.alias_of(rnd, pid),
+                                    "name": self.get(pid).name,
+                                    "is_ai": self.get(pid).is_ai,
+                                    "mine": viewer is not None and pid == viewer.id,
+                                    "text": o.answers[pid].text,
+                                    "timed_out": o.answers[pid].timed_out,
+                                }
+                                for pid in o.order
+                            ],
+                        }
+                        for i, o in enumerate(rnd.odai)
+                        if o.closed
+                    ],
+                }
+            )
+        return rounds
 
     def _round_result(self, rnd: RoundState) -> dict:
         reveal = []

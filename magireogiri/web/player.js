@@ -337,6 +337,7 @@ function buildResult() {
   return [
     header(`ラウンド ${S.round} の結果`),
     el("div", { class: "card" }, el("h2", { text: "正体はこちら" }), revealList(S.result, S)),
+    reviewSection(S.review),
     el("div", { class: "card" }, el("h2", { text: "得点" }), rankingTable(S.ranking, S.me.id)),
     S.can_control
       ? el("button", { type: "button", class: "btn primary block", text: last ? "最終結果へ" : "次のラウンドへ", onclick: () => control("next") })
@@ -353,7 +354,8 @@ function buildFinal() {
       mine ? el("p", { text: `あなたは ${mine.rank} 位（${mine.score} 点）` }) : null),
     el("div", { class: "card" }, el("h2", { text: "得点" }), rankingTable(S.ranking, S.me.id)),
     el("div", { class: "card" }, el("h2", { text: "最後のラウンドの正体" }), revealList(S.result, S)),
-    el("p", { class: "center" }, el("a", { class: "btn", href: "/history", text: "回答の記録を見る" })),
+    reviewSection(S.review, { title: "全ラウンドの回答をふりかえる" }),
+    el("p", { class: "center" }, el("a", { class: "btn", href: "/history", text: "これまでの記録を見る" })),
     S.can_control ? el("button", { type: "button", class: "btn primary block", text: "同じメンバーでもう一度", onclick: () => control("lobby") }) : waitLeader("★の人が次のゲームを始めるのを待っています"),
   ];
 }

@@ -216,6 +216,33 @@ function revealList(result, state) {
   );
 }
 
+// 結果発表のあとに見返す回答。正体（名前・AI）つき。新しいラウンドだけ最初から開いておく。
+function reviewSection(review, { title = "回答をふりかえる" } = {}) {
+  if (!review || !review.length) return null;
+  return el(
+    "div",
+    { class: "card review" },
+    el("h2", { text: title }),
+    review.map((r, i) => el(
+      "details",
+      { class: "review-round", open: i === 0 },
+      el("summary", { text: `ラウンド ${r.round}` }),
+      r.odai.map((o) => el(
+        "div",
+        { class: "review-odai" },
+        el("p", { class: "review-q", text: `お題 ${o.number}: ${o.text}` }),
+        el("ul", { class: "answers" }, o.answers.map((a) => el(
+          "li",
+          { class: [a.mine ? "mine" : "", a.is_ai ? "is-ai" : ""].join(" ").trim() || null },
+          el("span", { class: "who" }, aliasChip(a),
+            a.is_ai ? el("span", { class: "badge ai", text: a.name }) : el("span", { class: "real-name", text: a.mine ? `${a.name}（あなた）` : a.name })),
+          el("span", { class: a.timed_out ? "text empty" : "text", text: a.timed_out ? "（時間切れ）" : a.text }),
+        ))),
+      )),
+    )),
+  );
+}
+
 function rulesContent(state) {
   const p = state.points || { correct: 3, per_vote: 1 };
   return el(
