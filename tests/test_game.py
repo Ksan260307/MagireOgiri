@@ -118,6 +118,13 @@ def test_find_human_with_two_players_and_three_ais(make_room):
     assert room.current_round.correct == {a.id: True, b.id: False}
 
 
+def test_ai_personas_have_enough_variety_and_no_college_student():
+    from magireogiri.game import AI_PERSONAS, SETTING_LIMITS
+
+    assert len(set(AI_PERSONAS)) >= SETTING_LIMITS["ai_count"][1]  # AI 5 人でも全員ちがう人柄
+    assert not any("大学生" in p for p in AI_PERSONAS)
+
+
 def test_cannot_vote_for_self_or_unknown(make_room):
     room, players = make_room(rounds=1, odai_per_round=1)
     start(room)
