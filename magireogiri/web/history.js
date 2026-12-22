@@ -7,7 +7,7 @@ const STATUS_NAMES = { finished: "最後まで遊んだ", aborted: "途中で中
 let hostToken = "";
 
 async function showList() {
-  history.replaceState(null, "", "/history");
+  history.replaceState(null, "", pageUrl("history"));
   const screen = $("#screen");
   screen.replaceChildren(el("p", { class: "muted", text: "読み込み中…" }));
   let games = [];
@@ -41,7 +41,7 @@ async function showList() {
 }
 
 async function showGame(id) {
-  history.replaceState(null, "", `/history?game=${encodeURIComponent(id)}`);
+  history.replaceState(null, "", pageUrl("history", `?game=${encodeURIComponent(id)}`));
   const screen = $("#screen");
   screen.replaceChildren(el("p", { class: "muted", text: "読み込み中…" }));
   let log;
@@ -102,7 +102,7 @@ async function init() {
   try {
     const session = await api("/api/host/session");
     hostToken = session.token;
-    $("#back").href = "/host";
+    $("#back").href = pageUrl("host");
   } catch {
     hostToken = "";
   }
@@ -110,4 +110,4 @@ async function init() {
   if (game) showGame(game); else showList();
 }
 
-init();
+boot(init);

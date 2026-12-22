@@ -5,3 +5,6 @@ __pycache__/
 *.pyc
 .pytest_cache/
 .venv/
+
+# tools/build_pages.py が作る公開用の画面
+site/

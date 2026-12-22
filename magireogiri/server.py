@@ -2,6 +2,7 @@
 
 - 親画面（/host）はゲームを開いた PC からだけ開ける。操作には起動ごとに作る合言葉（host token）が要る。
 - プレイヤーはスマホで QR を読み、名前を入れて参加する。参加すると自分専用の合言葉（player token）を受け取る。
+- GitHub Pages に置いた画面からも使える。許すのは pages_url の送信元だけ（ほかのサイトからは読めないし操作もできない）。
 - 画面の更新は Server-Sent Events（/api/events）で「変わったよ」とだけ知らせ、中身は各自が取りに来る。
 """
 
@@ -15,7 +16,7 @@ import time
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 from . import APP_NAME, __version__, qr
 from .ai import ClaudeBackend, OfflineBackend
@@ -35,6 +36,7 @@ STATIC_FILES = {
 }
 PAGES = {"/": "player.html", "/host": "host.html", "/history": "history.html"}
 MAX_BODY = 8 * 1024
+DEFAULT_PAGES_URL = "https://ksan260307.github.io/MagireOgiri/"
 EVENT_HEARTBEAT = 15.0
 CLAUDE_STATUS_TTL = 60.0
 CSP = (
@@ -46,11 +48,14 @@ _LOCAL_HOST_RE = re.compile(r"^(?:localhost|127\.\d{1,3}\.\d{1,3}\.\d{1,3}|\[::1
 
 
 class App:
-    def __init__(self, controller: Controller, join_url: str, *, bind: str, port: int | None = None):
+    def __init__(self, controller: Controller, join_url: str, *, bind: str, port: int | None = None, pages_url: str = ""):
         self.controller = controller
         self.join_url = join_url
         self.bind = bind
         self.port = port  # 全部のネットワークで待ち受けるときは、開くたびに今のアドレスを調べ直す
+        self.pages_url = pages_url  # 空なら Pages の画面からは使えない
+        parts = urlsplit(pages_url)
+        self.pages_origin = f"{parts.scheme}://{parts.netloc}" if pages_url else ""
         self.host_token = secrets.token_urlsafe(24)
         self._qr_url = ""
         self._qr_svg = ""
@@ -72,6 +77,10 @@ class App:
                 self._qr_url, self._qr_svg = url, qr.to_svg(url)
             svg = self._qr_svg
         return url, svg, lan_problem(ip, self.bind)
+
+    def pages_join_url(self, join_url: str) -> str:
+        """Pages の画面で参加する URL。アドレスは # の後ろなので GitHub には送られない。"""
+        return f"{self.pages_url}#server={urlsplit(join_url).netloc}" if self.pages_url else ""
 
     def claude_status(self, refresh: bool = False) -> dict:
         with self._claude_lock:
@@ -104,6 +113,9 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("X-Frame-Options", "DENY")
         self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("Content-Security-Policy", CSP)
+        self.send_header("Vary", "Origin")
+        if self._from_pages():
+            self.send_header("Access-Control-Allow-Origin", self.app.pages_origin)
         for key, value in (extra or {}).items():
             self.send_header(key, value)
         self.end_headers()
@@ -122,6 +134,9 @@ class Handler(BaseHTTPRequestHandler):
     def _host_header_ok(self, local_only: bool = False) -> bool:
         host = self.headers.get("Host", "")
         return bool((_LOCAL_HOST_RE if local_only else _HOST_RE).match(host))
+
+    def _from_pages(self) -> bool:
+        return bool(self.app.pages_origin) and self.headers.get("Origin", "") == self.app.pages_origin
 
     def _from_this_pc(self) -> bool:
         return is_loopback(self.client_address[0]) and self._host_header_ok(local_only=True)
@@ -143,7 +158,7 @@ class Handler(BaseHTTPRequestHandler):
             self._error(415, "JSON で送ってください")
             return None
         origin = self.headers.get("Origin")
-        if origin and urlsplit(origin).netloc != self.headers.get("Host", ""):
+        if origin and not self._from_pages() and urlsplit(origin).netloc != self.headers.get("Host", ""):
             self._error(403, "ほかのサイトからの操作は受け付けません")
             return None
         try:
@@ -165,6 +180,17 @@ class Handler(BaseHTTPRequestHandler):
         return data
 
     # ------------------------------------------------------------------ GET
+
+    def do_OPTIONS(self):
+        """Pages の画面が操作の前に送ってくる確認（CORS プリフライト）。"""
+        if not self._host_header_ok() or not self._from_pages():
+            return self._error(403, "ほかのサイトからの操作は受け付けません")
+        self._headers(204, "text/plain; charset=utf-8", 0, {
+            "Access-Control-Allow-Methods": "GET, POST",
+            "Access-Control-Allow-Headers": "Content-Type, X-Host-Token, X-Player-Token",
+            "Access-Control-Allow-Private-Network": "true",
+            "Access-Control-Max-Age": "600",
+        })
 
     def do_HEAD(self):
         self.do_GET()
@@ -196,14 +222,22 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/events":
             return self._events()
         if path == "/api/qr.svg":
-            return self._send(200, self.app.join_info()[1].encode("utf-8"), "image/svg+xml")
+            join_url, svg, _ = self.app.join_info()
+            if parse_qs(urlsplit(self.path).query).get("for") == ["pages"] and self.app.pages_url:
+                svg = qr.to_svg(self.app.pages_join_url(join_url))
+            return self._send(200, svg.encode("utf-8"), "image/svg+xml")
         if path == "/api/info":
             return self._json(200, {"app": APP_NAME, "version": __version__, "join_url": self.app.join_info()[0]})
         if path == "/api/host/session":
             if not self._from_this_pc():
                 return self._error(403, "親画面は、ゲームを起動した PC でだけ開けます")
             join_url, _, problem = self.app.join_info()
-            return self._json(200, {"token": self.app.host_token, "join_url": join_url, "lan_warning": problem})
+            return self._json(200, {
+                "token": self.app.host_token,
+                "join_url": join_url,
+                "pages_join_url": self.app.pages_join_url(join_url),
+                "lan_warning": problem,
+            })
         if path == "/api/claude":
             if not self._is_host():
                 return self._error(403, "親画面からだけ確かめられます")
@@ -345,13 +379,14 @@ def build_app(*, port: int, bind: str, offline: bool, claude_path: str | None, s
 
 
 def serve(
-    *, port: int, bind: str, open_browser: bool, offline: bool, claude_path: str | None, data_dir: str | None = None
+    *, port: int, bind: str, open_browser: bool, offline: bool, claude_path: str | None, data_dir: str | None = None,
+    pages_url: str = DEFAULT_PAGES_URL, open_pages: bool = False,
 ) -> None:
     store = LogStore(Path(data_dir) / "logs") if data_dir else None
     controller, store = build_app(port=port, bind=bind, offline=offline, claude_path=claude_path, store=store)
     print(f"  記録の場所: {store.directory}")
     # まず仮の URL で作り、実際のポートが決まってから入れ直す
-    app = App(controller, "http://127.0.0.1/", bind=bind)
+    app = App(controller, "http://127.0.0.1/", bind=bind, pages_url=pages_url)
     httpd = make_server(app, port, bind)
     actual_port = httpd.server_address[1]
     fixed_ip = "127.0.0.1" if bind in LOCAL_BINDS else bind
@@ -361,6 +396,11 @@ def serve(
     host_url = f"http://localhost:{actual_port}/host"
     print(f"{APP_NAME} を起動しました")
     print(f"  親画面（この PC）: {host_url}")
+    if pages_url:
+        pages_host_url = f"{pages_url}host.html#server=localhost:{actual_port}"
+        print(f"  親画面（Pages 版）: {pages_host_url}")
+        if open_pages:
+            host_url = pages_host_url
     print(f"  スマホの参加用   : {join_url}")
     if problem and bind not in LOCAL_BINDS:
         print(f"  ※ 注意: {problem}")
