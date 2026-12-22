@@ -355,7 +355,7 @@ function buildFinal() {
     el("div", { class: "card" }, el("h2", { text: "得点" }), rankingTable(S.ranking, S.me.id)),
     el("div", { class: "card" }, el("h2", { text: "最後のラウンドの正体" }), revealList(S.result, S)),
     reviewSection(S.review, { title: "全ラウンドの回答をふりかえる" }),
-    el("p", { class: "center" }, el("a", { class: "btn", href: "/history", text: "これまでの記録を見る" })),
+    el("p", { class: "center" }, el("a", { class: "btn", href: pageUrl("history"), text: "これまでの記録を見る" })),
     S.can_control ? el("button", { type: "button", class: "btn primary block", text: "同じメンバーでもう一度", onclick: () => control("lobby") }) : waitLeader("★の人が次のゲームを始めるのを待っています"),
   ];
 }
@@ -398,5 +398,7 @@ $("#tabScore").addEventListener("click", () => S && openSheet("score"));
 $("#tabRules").addEventListener("click", () => S && openSheet("rules"));
 $("#sheet").addEventListener("click", (event) => { if (event.target.id === "sheet") closeSheet(); });
 
-watchChanges(refresh);
-refresh();
+boot(() => {
+  watchChanges(refresh);
+  refresh();
+});

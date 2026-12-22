@@ -91,11 +91,13 @@ function render() {
 }
 
 function qrBox(small = false) {
+  const joinUrl = serverBase ? session.pages_join_url : session.join_url;
+  const qrPath = `${serverBase}/api/qr.svg?${serverBase ? "for=pages&" : ""}u=${encodeURIComponent(joinUrl)}`;
   return el("div", { class: "card center" },
     el("h2", { text: small ? "参加用 QR" : "スマホで読み取って参加" }),
     session.lan_warning ? null
-      : el("div", { class: "qr" }, el("img", { src: "/api/qr.svg?u=" + encodeURIComponent(session.join_url), alt: `参加用の QR コード（${session.join_url}）` })),
-    el("p", { class: "join-url", text: session.join_url }),
+      : el("div", { class: "qr" }, el("img", { src: qrPath, alt: `参加用の QR コード（${joinUrl}）` })),
+    el("p", { class: "join-url", text: joinUrl }),
     session.lan_warning
       ? el("div", { class: "notice bad small" },
           el("p", { text: session.lan_warning }),
@@ -165,7 +167,7 @@ function buildLobby() {
       el("div", { class: "card" }, el("h2", { text: `参加メンバー（最大 ${S.limits.max_humans} 人）` }), players, mode,
         el("p", { class: "muted small", text: "★の人はスマホからも進行できます。" })),
       el("div", { class: "card" }, el("h2", { text: "設定" }), form),
-      el("div", { class: "card" }, el("div", { class: "spread" }, el("h2", { text: "AI の学習" }), el("a", { href: "/history", target: "_blank", rel: "noopener", class: "small", text: "記録を見る" })), learnBox),
+      el("div", { class: "card" }, el("div", { class: "spread" }, el("h2", { text: "AI の学習" }), el("a", { href: pageUrl("history"), target: "_blank", rel: "noopener", class: "small", text: "記録を見る" })), learnBox),
       el("div", { class: "card" }, el("div", { class: "spread" }, el("h2", { text: "Claude（ログイン）" }),
         el("button", { type: "button", class: "btn small", text: "もう一度確かめる", onclick: () => checkClaude(true) })),
         el("p", { class: "muted small", text: "お題と AI の回答は、この PC でログインしている Claude Code（API キーではなくログイン）で考えます。" })),
@@ -257,7 +259,7 @@ function buildFinal() {
       el("div", { class: "card" }, el("h2", { text: "最終得点" }), rankingTable(S.ranking)),
       el("div", { class: "card" }, el("div", { class: "controls" },
         el("button", { type: "button", class: "btn primary", text: "同じメンバーでもう一度", onclick: () => control("lobby") }),
-        el("a", { class: "btn", href: "/history", target: "_blank", rel: "noopener", text: "回答の記録を見る" })))),
+        el("a", { class: "btn", href: pageUrl("history"), target: "_blank", rel: "noopener", text: "回答の記録を見る" })))),
   );
 }
 
@@ -276,4 +278,4 @@ async function init() {
   refresh();
 }
 
-init();
+boot(init);

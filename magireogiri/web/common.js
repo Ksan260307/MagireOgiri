@@ -22,6 +22,11 @@ function el(tag, props = {}, ...children) {
   return node;
 }
 
+// 画面とサーバーの場所。ふだんは同じ場所。GitHub Pages に置いたときは pages.js が書きかえる。
+let serverBase = "";
+let pageUrl = (name, query = "") => ({ player: "/", host: "/host", history: "/history" })[name] + query;
+let boot = (start) => start();
+
 async function api(path, { body, headers = {} } = {}) {
   const options = { headers: { ...headers }, cache: "no-store" };
   if (body !== undefined) {
@@ -29,7 +34,7 @@ async function api(path, { body, headers = {} } = {}) {
     options.headers["Content-Type"] = "application/json";
     options.body = JSON.stringify(body);
   }
-  const response = await fetch(path, options);
+  const response = await fetch(serverBase + path, options);
   let data = null;
   try { data = await response.json(); } catch { data = null; }
   if (!response.ok) {
@@ -43,9 +48,17 @@ async function api(path, { body, headers = {} } = {}) {
 // 変わったら onChange を呼ぶ（SSE が切れても、10 秒ごとと画面に戻ったときに取り直す）
 function watchChanges(onChange) {
   let source = null;
+  let polling = null;
+  const poll = (on) => {
+    clearInterval(polling);
+    polling = on ? setInterval(onChange, 2000) : null;
+  };
   const open = () => {
     if (source) source.close();
-    source = new EventSource("/api/events");
+    source = new EventSource(serverBase + "/api/events");
+    // お知らせがつながらないあいだは、こまめに取りに行く
+    source.addEventListener("open", () => poll(false));
+    source.addEventListener("error", () => poll(true));
     source.addEventListener("v", () => onChange());
   };
   open();

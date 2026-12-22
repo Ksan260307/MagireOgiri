@@ -9,9 +9,11 @@ from __future__ import annotations
 
 import argparse
 import sys
+from urllib.parse import urlsplit
 
 from . import APP_NAME, __version__
 from .ai import AiError, ClaudeBackend, ClaudeCli
+from .server import DEFAULT_PAGES_URL
 
 
 def _utf8_console() -> None:
@@ -20,6 +22,12 @@ def _utf8_console() -> None:
             stream.reconfigure(encoding="utf-8")
         except (AttributeError, ValueError):
             pass
+
+
+def _pages_url(value: str) -> str:
+    if value and not (value.startswith("https://") and urlsplit(value).netloc):
+        raise argparse.ArgumentTypeError("https:// で始まる URL を指定してください")
+    return value.rstrip("/") + "/" if value else ""
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -38,6 +46,15 @@ def build_parser() -> argparse.ArgumentParser:
     serve.add_argument("--offline", action="store_true", help="Claude を使わない練習モード")
     serve.add_argument("--claude", metavar="PATH", help="claude コマンドの場所（見つからないとき）")
     serve.add_argument("--data", metavar="DIR", help="記録を置くフォルダ（既定: このアプリの data フォルダ）")
+
+    serve.add_argument("--pages", action="store_true", help="GitHub Pages に置いた親画面を開く")
+    serve.add_argument(
+        "--pages-url",
+        metavar="URL",
+        type=_pages_url,
+        default=DEFAULT_PAGES_URL,
+        help='画面を置いた GitHub Pages の URL（既定: %(default)s。"" にすると Pages の画面からは使えなくなる）',
+    )
 
     check = sub.add_parser("check", help="Claude のログイン状態を確かめ、お題を 1 つ作ってみる")
     check.add_argument("--claude", metavar="PATH", help="claude コマンドの場所")
@@ -78,6 +95,8 @@ def main(argv: list[str] | None = None) -> int:
             offline=args.offline,
             claude_path=args.claude,
             data_dir=args.data,
+            pages_url=args.pages_url,
+            open_pages=args.pages,
         )
     except OSError as err:
         print(f"起動できませんでした: {err}", file=sys.stderr)
